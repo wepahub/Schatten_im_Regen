@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Schatten im Regen - Interaktives Abenteuer</title>
+    <style>
+        body {
+            background-color: #0a0a0a;
+            color: #e0e0e0;
+            font-family: 'Avenir', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        #game-container {
+            background-color: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 40px;
+            max-width: 850px;
+            width: 100%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            position: relative;
+            box-sizing: border-box;
+        }
+        h1 {
+            color: #8b0000;
+            text-align: center;
+            margin-top: 0;
+            border-bottom: 2px solid #333;
+            padding-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-size: 2rem;
+        }
+        #fullscreen-btn {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: #2a2a2a;
+            color: #aaa;
+            border: 1px solid #444;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            z-index: 100;
+            text-transform: uppercase;
+        }
+        #media-container {
+            width: 100%;
+            margin-bottom: 25px;
+            text-align: center;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #000;
+            border-radius: 4px;
+            border: 2px solid #333;
+            overflow: hidden;
+            position: relative;
+            box-sizing: border-box;
+        }
+        #story-image {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background-size: cover;
+            background-position: center;
+            display: none;
+        }
+        #story-video {
+            width: 100%;
+            max-height: 600px;
+            display: none;
+            background: #000;
+        }
+        #story-text {
+            font-size: 1.2rem;
+            line-height: 1.8;
+            margin-bottom: 35px;
+            white-space: pre-wrap;
+            color: #ccc;
+        }
+        .choice-btn {
+            display: block;
+            width: 100%;
+            background-color: #252525;
+            color: #fff;
+            border: 1px solid #3a3a3a;
+            padding: 18px;
+            margin-bottom: 12px;
+            font-size: 1.15rem;
+            font-family: inherit;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            text-align: left;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .choice-btn:hover {
+            background-color: #8b0000;
+            border-color: #ff0000;
+            padding-left: 30px;
+        }
+        .summary-box {
+            background-color: #111;
+            border: 2px solid #8b0000;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 4px;
+            text-align: left;
+        }
+        .summary-title {
+            font-weight: bold;
+            color: #8b0000;
+            text-transform: uppercase;
+            border-bottom: 1px solid #333;
+            margin-bottom: 15px;
+            padding-bottom: 5px;
+        }
+        .summary-item { margin-bottom: 10px; font-size: 1rem; }
+        .summary-path { 
+            font-size: 0.9rem; 
+            color: #888; 
+            font-style: italic; 
+            background: #000; 
+            padding: 10px; 
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+        .back-btn { background-color: #333; margin-top: 25px; text-align: center; }
+        .restart-btn { background-color: #000; text-align: center; border-color: #8b0000; }
+        .end-text { color: #8b0000; font-weight: bold; text-align: center; font-size: 1.6rem; margin: 20px 0; }
+        .success-text { color: #2e8b57; }
+        #collection-status { position: absolute; top: 10px; right: 15px; color: #444; font-size: 0.85rem; }
+
+        @media (max-width: 768px) {
+            #game-container { padding: 20px; }
+            #story-text { font-size: 1.1rem; }
+            h1 { font-size: 1.5rem; }
+            .choice-btn { padding: 15px; font-size: 1.05rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <button id="fullscreen-btn" onclick="toggleFullscreen()">Vollbild</button>
+    <div id="collection-status">Wege: 0 / 17</div>
+    <h1>Schatten im Regen</h1>
+    
+    <div id="media-container" style="display: none;">
+        <div id="story-image"></div>
+        <video id="story-video" controls playsinline></video>
+    </div>
+
+    <div id="story-text">Lade Geschichte...</div>
+    <div id="choices-container"></div>
+</div>
+
+<script>
+    const storyNodes = {
+        1: {
+            title: "Der Schock",
+            image: 'img/start.jpg',
+            text: `Der Regen schlägt mit einer solchen Gewalt gegen die großen Wohnzimmerfenster, dass es klingt, als würde jemand ununterbrochen Hände voll nassen Kies gegen das Glas werfen. Es ist Freitagabend, kurz vor Mitternacht. Du bist völlig allein im Haus. Der Fernseher läuft stumm und wirft ein unruhiges, bläuliches Flackern an die Wände, während du zusammengerollt auf dem Sofa liegst. Eigentlich wolltest du nur den Abend genießen und abschalten, doch der gewaltige Sturm draußen macht dich zunehmend unruhig. Der Wind heult tief und klagend durch die Äste der alten Eiche im Vorgarten. Ihre Schatten kratzen wie lange, dürre Finger über die Wohnzimmerdecke.\n\nPlötzlich durchschneidet ein grelles Summen die ansonsten dumpfe Geräuschkulisse. Dein Handy, das auf dem couch tisch liegt, vibriert aggressiv gegen das Glas. Du blinzelst, streckst dich träge danach und entsperrst das Display. Eine neue Nachricht von einer unbekannten Nummer. Es gibt keinen Text. Es gibt keine Erklärung. Nur ein einziges Bild.\n\nDeine Augen brauchen einen Moment, um sich in der Dunkelheit an das grelle Licht des Bildschirms zu gewöhnen. Doch als dein Gehirn endlich verarbeitet, was auf diesem Foto zu sehen ist, gefriert dir buchstäblich das Blut in den Adern. Es zeigt dein eigenes Haus. Aufgenommen von der anderen Straßenseite aus. Im strömenden Regen. Die kaputte, flackernde Straßenlaterne beleuchtet schemenhaft eure regennasse Hecke. Und im Erdgeschoss leuchtet ein einziges Fenster bläulich in die Nacht hinaus – genau das Wohnzimmerfenster, neben dem du in diesem exakten Moment liegst. Das Bild ist nicht alt. Man sieht, wie sich die Äste im heutigen Sturm biegen. Jemand steht dort draußen in der absoluten Dunkelheit, trotzt dem peitschenden Regen und starrt direkt in dein Fenster.`,
+            choices: [
+                { text: "Sofort alle Lichter im Haus löschen und lautlos zur Haustür schleichen, um nach dem Rechten zu sehen.", next: 2 },
+                { text: "Das Handy fest umklammern und dem Unbekannten sofort eine wütende Nachricht zurückschreiben.", next: 3 }
+            ]
+        },
+        2: {
+            title: "Die Haustür",
+            image: 'img/flur.jpg',
+            text: `Mit zitternden Fingern schlägst du blindlings auf den Schalter der Stehlampe und drückst fast gleichzeitig den Aus-Knopf der TV-Fernbedienung. Schlagartig ist das gesamte Erdgeschoss in vollkommene, tintenschwarze Dunkelheit gehüllt. Nur noch das unregelmäßige, prasselnde Geräusch des Regens durchbricht die gespenstische Stille im Raum. Du rutschst vorsichtig vom Sofa, zwingst dich dazu, ruhig zu atmen, und setzt einen Fuß vor den anderen. Jeder Schritt auf dem alten, hölzernen Parkettboden scheint dir unnatürlich laut vorzukommen – ein Knarzen, das in deiner Fantasie durch das ganze Haus hallt und deine Position verrät.\n\nDu erreichst den schmalen Flur. Die Temperatur scheint hier auf unerklärliche Weise um fünf Grad kälter zu sein als im Wohnzimmer. Ein eisiger Hauch streift deine Knöchel. Die große Haustür wirft im fahlen Licht, das von der Straßenlaterne draußen durch das dicke Milchglas fällt, einen schmalen, wackeligen Schatten auf die Fliesen. Du streckst die Hand aus und greifst nach dem schweren Metallriegel – er ist unten. Abgeschlossen. Ein winziger, zittriger Seufzer der Erleichterung entweicht deinen Lippen. Du lehnst deine Stirn gegen das kühle Holz der Tür und schließt für eine Sekunde die Augen.\n\nDoch genau in diesem Moment maximaler Anspannung leuchtet dein Handydisplay in deiner Handfläche wieder auf. Es vibriert tief. Wieder die unbekannte Nummer. Wieder ein neues Foto. Das Herz schlägt dir nun bis zum Hals, ein dumpfes Pochen in deinen Ohren, als du das Bild mit schwitzenden Daumen öffnest. Es zeigt exakt das kleine Milchglasfenster, vor dem du gerade stehst. Aufgenommen von der anderen Seite. Durch die dicke, regennasse Scheibe hindurch ist ganz schwach eine Silhouette zu erkennen, die im dunklen Flur steht und den Kopf gesenkt hat, um auf ein leuchtendes Handy zu starren. Du bist das. Die Person steht nicht mehr drüben an der Straße. Sie hat die Auffahrt überquert. Sie steht direkt auf eurer Fußmatte. Nur wenige Zentimeter von dir entfernt, getrennt durch ein einziges, lächerliches Brett aus Holz.`,
+            choices: [
+                { text: "In blinder Panik den dunklen Flur entlang in den Keller flüchten und versuchen, sich dort zu verstecken.", next: 4 },
+                { text: "Vorsichtig den Rückzug antreten und lautlos über die knarrende Treppe in den ersten Stock schleichen.", next: 5 }
+            ]
+        },
+        3: {
+            title: "Die Konfrontation",
+            image: 'img/handy_nachricht.jpg',
+            text: `Die lähmende Angst weicht für einen kurzen, extrem impulsiven Moment der puren Wut. „Das ist ein extrem schlechter, absolut kranker Scherz!“, flüsterst du aggressiv in den leeren Raum hinein, nur um deine eigene Stimme zu hören und dir selbst Mut zu machen. Du öffnest grob den Chatverlauf. Deine Daumen fliegen regelrecht über die leuchtende Tastatur, während du versuchst, das feine, unkontrollierbare Zittern deiner Hände zu ignorieren.\n\n„Wer zum Teufel bist du?! Verschwinde sofort von meinem Grundstück oder ich rufe in genau zehn Sekunden die verdammte Polizei!“\n\nDu drückst mit Wucht auf Senden. Du starrst auf das kleine Display, als könntest du die Person durch den Bildschirm hindurch zwingen zu antworten. Die kleinen grauen Haken neben deiner Nachricht verfärben sich sofort leuchtend blau. Gelesen. Die Person am anderen Ende hat es sofort gesehen.\n\nZwei unendlich lange, quälende Sekunden vergehen. Dann fünf. Der Regen draußen scheint lauter zu werden. Dann erscheint oben links in der Ecke der kleine, graue Schriftzug: Tippt... \n\nDu hältst den Atem an. Das Icon verschwindet wieder. Dann ploppt eine neue Nachricht auf. Es ist diesmal kein Text. Es ist auch kein Bild. Es ist ein kurzes Video, das darauf wartet, abgespielt zu werden.`,
+            choices: [
+                { text: "Mit zitterndem Finger auf das Display tippen, um das eingegangene Video zu starten.", next: 301 }
+            ]
+        },
+        301: {
+            title: "Das Video",
+            video: 'img/handy_nachricht.mp4',
+            text: `Du schluckst hart, dein Daumen schwebt einen Moment über dem Bildschirm, bevor du auf Play drückst. Das Video startet ohne Ton.\n\nEs zeigt keine regennasse Straße mehr. Es zeigt auch nicht die Haustür von außen. Dein Verstand braucht eine quälende Sekunde, um die Formen und Winkel zuzuordnen. Es ist der Flur deines Hauses. Die Kamera wird unruhig in einer Hand gehalten und schwenkt extrem langsam und ruckelfrei von der alten, hölzernen Kommode auf der linken Seite bis hin zur halb geöffneten Tür des Wohnzimmers – exakt die Tür, die sich genau in diesem Moment hinter deinem Sofa befindet. \n\nEin eisiger Schauer, kälter als der Regen draußen, jagt über deinen Rücken. Das Video wurde nicht durch ein Fenster gemacht. Es wurde von innen aufgenommen. Die Perimeter sind durchbrochen. Die Person steht nicht draußen im Sturm. Sie steht in deinem Haus. Genau jetzt. In diesem Moment. Und sie blickt auf deinen Rücken.`,
+            choices: [
+                { text: "Den schweren, eisernen Schürhaken am Kamin als Waffe packen und sich dem Eindringling stellen.", next: 6 },
+                { text: "Auf allen Vieren lautlos in Richtung der Küche kriechen, um einen anderen Fluchtweg zu finden.", next: 7 }
+            ]
+        },
+        4: {
+            title: "Der Keller",
+            image: 'img/keller_stiege.jpg',
+            text: `Du taumelst völlig entgeistert rückwärts... Du stolperst die steinerne, raue Treppe hinab in die pechschwarze, beißende Kälte des Untergeschosses. Der muffige Geruch nach feuchtem Beton und altem Papier schlägt dir wie eine Wand entgegen. Du erreichst das Ende der Treppe und kauerst dich ganz unten in den hintersten Winkel. Es ist totenstill, nur der tobende Regen draußen ist als dumpfes Grollen zu spüren.\n\nDann hörst du es. Mitten in der Stille. Das leise, unverkennbar metallische Klicken des Türschlosses oben im Flur. Die Haustür schwingt auf. Schwere, langsame Schritte schlurfen über die Fliesen. Sie kommen näher. Sie bleiben oben an der geöffneten Kellertür stehen. Das Holz knarrt laut unter dem enormen Gewicht. Dann beginnt der langsame Abstieg. Stufe. Für Stufe. Für Stufe. Während dein Handy stumm in deiner Hosentasche vibriert.`,
+            choices: [
+                { text: "Sich völlig reglos in der finsteren Ecke zusammenkauern und beten, unentdeckt zu bleiben.", next: 8 },
+                { text: "Den kleinen Lichtschacht am Heizungskeller als letzte Chance nutzen und versuchen, ins Freie zu klettern.", next: 9 }
+            ]
+        },
+        5: {
+            title: "Das Gästezimmer",
+            image: 'img/zimmer_tuer.jpg',
+            text: `Panik schnürt dir die Kehle zu... Du schleichst zur alten Holztreppe, die in den ersten Stock führt. Mit jedem Schritt erwartest du das splitternde Geräusch der aufbrechenden Haustür, doch es bleibt trügerisch still. Oben angekommen, huschst du in das Gästezimmer und drehst den Schlüssel um. Es macht leise 'Klick'. Du bist eingesperrt. Du lehnst dich gegen die Wand und rutschst völlig erschöpft auf den Teppichboden hinab.\n\nDraußen tobt der Sturm weiter... Doch dann hörst du es: Unten im Haus schließt sich eine Tür. Nicht die Haustür. Das feine Klicken der Terrassentür. Jemand ist im Haus. Leise, abgemessene Schritte bewegen sich jetzt durch das Wohnzimmer. Dann kommen sie zur Treppe. Das Holz knarzt laut unter dem Gewicht. Die Person kommt nach oben. Die Schritte schlurfen über den Flurteppich. Und dann bleiben sie stehen. Direkt. Vor. Deiner. Zimmertür.`,
+            choices: [
+                { text: "Sich im massiven Kleiderschrank zwischen den schweren Mänteln vergraben.", next: 23 },
+                { text: "Sich ganz flach machen und so tief wie möglich unter das schwere Gästebett schieben.", next: 24 },
+                { text: "Das Fenster leise entriegeln und den gefährlichen Weg über das rutschige Vordach wagen.", next: 11 }
+            ]
+        },
+        6: {
+            title: "Die Weiße Maske",
+            image: 'img/maske_wohnzimmer.jpg',
+            text: `Ein massiver Adrenalinschub flutet deinen Körper. Du sprintest lautlos zum Kamin, greifst nach dem massiven Schürhaken und umklammerst ihn so fest, dass deine Knöchel weiß hervortreten. Du stellst dich in geduckter Haltung hinter das Sofa, den Blick starr auf die Tür gerichtet. Dein Herz wummert so laut, dass es das Prasseln des Regens fast übertönt.\n\nDie Dielen draußen im Flur knarzen unter einem schweren Schritt. Die Türklinke drückt sich quälend langsam nach unten. Die Tür schwingt lautlos auf. Im Rahmen steht eine breite Gestalt in durchnässter, schwarzer Kleidung. Das Regenwasser tropft mit einem stetigen 'Klopf, Klopf' von den Ärmeln auf dein Parkett. Doch das Schlimmste ist das Gesicht: Anstelle menschlicher Züge starrt dich eine völlig glatte, ausdruckslose, weiße Plastikmaske an. In ihrer Hand blitzt ein langes Messer auf.`,
+            choices: [
+                { text: "Mit einem animalischen Schrei frontal auf die Gestalt zustürzen und mit dem Eisen zuschlagen.", next: 12 },
+                { text: "Den Schürhaken mit aller Kraft wie einen Speer werfen und dann den Sprung durch das Fenster riskieren.", next: 13 }
+            ]
+        },
+        7: {
+            title: "Falle in der Küche",
+            image: 'img/kueche_lampe.jpg',
+            text: `Die reine Überlebensangst übernimmt die Kontrolle. Du lässt dich hinter die Couch fallen und kriechst auf allen Vieren in die Küche. Die Kacheln sind eiskalt an deinen Handflächen. Du ziehst langsam ein langes Kochmesser aus dem Messerblock. Der kühle Griff gibt dir ein winziges Gefühl von Sicherheit.\n\nDu stehst in der absoluten Dunkelheit, den Rücken fest an den Kühlschrank gepresst. Aus dem Wohnzimmer hörst du leises Rascheln. Kissen werden angehoben. Jemand durchsucht den Raum systematisch nach dir. Dann stoppen die Geräusche abrupt. Ein gleißend heller Lichtstrahl einer taktischen Taschenlampe zerschneidet plötzlich die Dunkelheit. Er tastet den Flur ab, wandert unaufhaltsam in Richtung der offenen Küchentür. Du bist in der Falle.`,
+            choices: [
+                { text: "Hinter der wuchtigen Kücheninsel im Schatten verharren und auf den Moment des Angriffs warten.", next: 14 },
+                { text: "Die schwere Hintertür aufreißen und in die totale Finsternis des Gartens hinausstürmen.", next: 15 }
+            ]
+        },
+        8: { 
+            title: "Keller-Ende", 
+            image: 'img/ende_tot.jpg', 
+            text: `Du presst dir die Hände auf den Mund, um dein Keuchen zu ersticken, doch es ist zwecklos. Ein grelles, unerträgliches Licht flutet plötzlich deine kleine Nische unter der Treppe. Du blinzelst schmerzhaft, doch bevor sich deine Augen an die Helligkeit gewöhnen können, spürst du den kalten Luftzug einer Bewegung direkt vor deinem Gesicht. Eine schwere, schwarz behandschuhte Hand legt sich wie ein Schraubstock auf deine Schulter. Die Gestalt beugt sich so nah zu dir herab, dass du das Kondenswasser auf ihrer weißen Maske sehen kannst. Dann erklingt eine Stimme, die durch einen metallischen Verzerrer unnatürlich tief und hohl klingt: „Versteckenspielen war noch nie deine Stärke... und heute hast du endgültig verloren.“`, 
+            choices: [] 
+        },
+        9: {
+            title: "Der Lichtschacht",
+            image: 'img/keller_fenster.jpg',
+            text: `Deine Hände finden das Metall des Lichtschachts. Panisch entriegelst du das kleine Fenster und stemmst deinen Körper mit letzter Kraft nach oben. Die rauen Wände schrammen schmerzhaft an deinen Schultern entlang, doch dann quetschst du dich hindurch ins Freie. Du fällst vornüber in den völlig aufgeweichten, schlammigen Rindenmulch eures Vorgartens. Der eiskalte Starkregen peitscht dir sofort erbarmungslos ins Gesicht und durchnässt dich in Sekunden. Ohne dich ein einziges Mal umzusehen, rappelst du dich auf und sprintest los in die Dunkelheit.`,
+            choices: [
+                { text: "Geduckt durch den peitschenden Regen in Richtung der freistehenden Garage am Ende der Auffahrt schleichen.", next: 28 },
+                { text: "Sich sofort in die dichten, dornigen Büsche an der Grundstücksgrenze werfen und dort reglos im Schlamm liegen bleiben.", next: 17 }
+            ]
+        },
+        11: { 
+            title: "Vordach-Ende", 
+            image: 'img/ende_falle.jpg', 
+            text: `Deine eiskalten Finger krallen sich verzweifelt in die Dachrinne, doch die schmierige Schicht aus nassem Moos lässt dich unaufhaltsam abgleiten. Mit einem unterdrückten Schrei stürzt du rücklings in die Tiefe. Die Waschbetonplatten der Terrasse kommen rasend schnell näher. Ein dumpfer Aufprall lässt die Welt vor deinen Augen explodieren. Ein stechender, weißer Schmerz schießt durch dein Bein, als der Knochen unter der Wucht bricht. Du liegst keuchend im Regen, unfähig dich zu rühren. Über dir erscheint die maskierte Gestalt im Rahmen der Terrassentür, völlig unbewegt, und sieht fast schon mitleidig auf dein qualvolles Ende herab.`, 
+            choices: [] 
+        },
+        12: { 
+            title: "Wohnzimmer-Ende", 
+            image: 'img/ende_tot.jpg', 
+            text: `Mit einem markerschütternden Schrei stürmst du hervor, den Schürhaken weit erhoben. Doch die Gestalt reagiert nicht wie ein normaler Mensch. Sie taucht unter deinem wilden Schlag mühelos hindurch, packt dein Handgelenk mit einem unerbittlichen Griff und verdreht es brutal auf den Rücken. Du lässt die Waffe fallen, sie scheppert laut auf das Parkett. Bevor du reagieren kannst, trifft dich ein extrem harter, gezielter Schlag mit dem Knauf des Messers direkt gegen die Schläfe. Der Raum dreht sich, verschwimmt in einem Strudel aus Farben. Deine Beine geben nach. Das Letzte, was du siehst, ist die weiße Maske, die sich langsam über dein Gesicht beugt.`, 
+            choices: [] 
+        },
+        13: {
+            title: "Fenstersturz",
+            image: 'img/fenster_flucht.jpg',
+            text: `Du nutzt die Distanz. Mit deiner gesamten Körperkraft schleuderst du das massive Eisen in Richtung der Tür. Die Gestalt reißt schützend die Arme hoch, der Haken trifft sie hart an der Schulter. Ein dumpfes Knacken ist zu hören, die Person stöhnt schmerzerfüllt auf und taumelt zurück. Das ist deine Chance! Du reißt das große Wohnzimmerfenster auf und springst ohne zu zögern kopfüber in die regennasse, stachelige Hecke im Vorgarten. Die Äste zerkratzen dein Gesicht, doch du bist draußen. Aber die Nacht ist noch nicht vorbei.`,
+            choices: [
+                { text: "Über den Zaun klettern und verzweifelt versuchen, das beleuchtete Nachbarhaus zu erreichen.", next: 18 },
+                { text: "Sich im dunklen, nach Benzin riechenden Geräteschuppen am Ende des Gartens verbarrikadieren.", next: 19 }
+            ]
+        },
+        14: { 
+            title: "Küchen-Ende", 
+            image: 'img/ende_tot.jpg', 
+            text: `Du hockst zitternd hinter der Kücheninsel, das Messer fest umklammert. Die Schritte kommen unaufhaltsam näher. Jetzt oder nie! Du springst aus der Deckung, doch die Person hat genau darauf gewartet. Sie reißt die Taschenlampe hoch und blendet dich mit über tausend Lumen direkt aus wenigen Zentimetern Entfernung. Völlig desorientiert und schmerzhaft geblendet stichst du ins Leere. Eine riesige, schwere Hand schießt vor, schließt sich erbarmungslos wie ein Schraubstock um deinen Hals und drückt dich unerbittlich gegen die kalten Kacheln der Küchenwand. Du bekommst keine Luft mehr.`, 
+            choices: [] 
+        },
+        15: {
+            title: "Der Garten",
+            image: 'img/nacht_draussen.jpg',
+            text: `Du wirfst dich herum, reißt die Hintertür auf und stürmst hinaus in die schwarze Nacht. Der Starkregen durchnässt dich in Sekundenbruchteilen. Als du über den seifigen Rasen hetzt, riskierst du einen Blick über die Schulter. Die Gestalt tritt völlig lautlos aus der offenen, schwach beleuchteten Küchentür heraus. Die glatte, weiße Maske leuchtet gespenstisch hell im dunklen Rahmen. Die Person macht keine Anstalten zu rennen. Sie legt den Kopf leicht schief, betrachtet dich wie Beute im Käfig, und beginnt dann, bedächtig auf dich zuzugehen.`,
+            choices: [
+                { text: "Im leeren, dunklen Swimmingpool Schutz suchen und hoffen, dort übersehen zu werden.", next: 33 },
+                { text: "Mit letzter Kraft über den rostigen Maschendrahtzaun auf das Nachbargrundstück flüchten.", next: 20 }
+            ]
+        },
+        16: { 
+            title: "Auto-Ende", 
+            image: 'img/ende_falle.jpg', 
+            text: `Erleichterung flutet dich, als du dich auf den warmen Ledersitz fallen lässt. „Danke, danke!“, willst du gerade sagen, doch dann friert dir das Blut in den Adern. Dein Blick fällt auf das Smartphone in der Halterung direkt neben dem Lenkrad. Das Display leuchtet hell. Es zeigt exakt den Chatverlauf mit deiner Nummer – und darunter das Foto deines Hauses im Regen. Bevor du einen Ton herausbringst, greift der freundlich lächelnde Mann neben dir nach einem Schalter. Ein hartes 'Klack'. Die Zentralverriegelung schnappt zu. Der Wagen beschleunigt leise in die dunkle Nacht.`, 
+            choices: [] 
+        },
+        17: {
+            title: "Das Busch-Versteck",
+            image: 'img/busch_versteck.jpg',
+            text: `Du wirfst dich flach in die tropfnassen, schlammigen Büsche und presst die Hände vor den Mund. Keine Minute später hörst du das unverkennbare Knirschen von Stiefeln auf dem Kies. Die Gestalt tritt aus deinem Haus. Sie bleibt stehen, klickt eine extrem helle Lampe an und sucht den Vorgarten ab. Der Lichtkegel streift den Busch, in dem du liegst, bleibt für eine endlose Sekunde direkt über deinem Kopf stehen – und wandert dann weiter. Du hast aufgehört zu atmen. Die Person flucht leise, dreht sich um und geht schnellen Schrittes die Straße hinunter.`,
+            choices: [
+                { text: "Vorsichtig zurück ins Haus schleichen, die Tür verriegeln und den polizeilichen Notruf wählen.", next: 22 },
+                { text: "Aus dem Versteck kriechen und zur Straße rennen, um ein vorbeifahrendes Auto anzuhalten.", next: 16 }
+            ]
+        },
+        18: { 
+            title: "Nachbar-Erfolg", 
+            image: 'img/ende_ueberlebt.jpg', 
+            text: `Du hämmerst wie von Sinnen gegen die Haustür der Nachbarn, deine Schreie gehen im Tosen des Sturms fast unter. Nach einer Ewigkeit der Todesangst geht im Flur endlich Licht an. Die Tür wird einen Spalt weit geöffnet, und als die Nachbarn dein völlig aufgelöstes, regennasses Gesicht sehen, ziehen sie dich sofort in die rettende Wärme. Während sie die Tür doppelt verriegeln und den Notruf wählen, brichst du im Flur zusammen. Das ferne Jaulen der Polizeisirenen ist das schönste Geräusch, das du je gehört hast. Du hast die Nacht überstanden – du bist am Leben.`, 
+            choices: [] 
+        },
+        19: { 
+            title: "Schuppen-Ende", 
+            image: 'img/ende_falle.jpg', 
+            text: `Du drückst dich durch die klemmende Holztür in den alten Geräteschuppen. Drinnen ist es pechschwarz, es riecht nach altem Benzin und verrottendem Holz. Du kauerst dich zitternd in die hinterste Ecke hinter den Rasenmäher. Draußen hörst du die langsamen, gleichmäßigen Schritte im Gras. Sie umrunden den Schuppen einmal komplett. Dann bleiben sie genau vor der Tür stehen. Du hältst den Atem an, doch dann hörst du ein lautes, metallisches Klicken von außen. Das schwere Vorhängeschloss wurde soeben durch die Ösen geschoben und verriegelt. Du bist gefangen.`, 
+            choices: [] 
+        },
+        20: { 
+            title: "Zaun-Erfolg", 
+            image: 'img/ende_ueberlebt.jpg', 
+            text: `Du hechtest auf den alten Maschendrahtzaun zu. Deine nassen Finger verkrallen sich im rostigen Metall, du reißt dich mit purer Adrenalinkraft nach oben. Als du oben ankommst, siehst du: Die Gestalt rennt jetzt. Sie sprintet völlig geräuschlos, aber unfassbar schnell auf dich zu. Panisch wirfst du dich kopfüber über die Kante, fällst in ein dorniges Blumenbeet und rennst zur nächsten beleuchteten Veranda. Als du dich noch einmal umdrehst, ist die Gestalt drüben am Zaun spurlos in der Dunkelheit verschwunden. Du hast diese Nacht überlebt.`, 
+            choices: [] 
+        },
+        21: { 
+            title: "Wald-Ende", 
+            image: 'img/ende_tot.jpg', 
+            text: `Völlig orientierungslos taumelst du durch das dichte Unterholz des Waldes. Du stolperst über massive Wurzeln, Äste reißen dir das Gesicht blutig. Mit brennender Lunge bleibst du keuchend an einem rauen Baumstamm stehen. Es ist so dunkel, dass du deine eigene Hand nicht sehen kannst. Die Stille des Waldes ist unheimlich. Dann hörst du es. Ganz nah. Das unmissverständliche Knacken eines dicken Astes direkt hinter dir. Ein tiefer, eisiger Atemzug streift deinen nacken, und ein künstlich verzerrtes Lachen ertönt direkt an deinem Ohr. Im Wald hört dich niemand schreien.`, 
+            choices: [] 
+        },
+        22: { 
+            title: "Barrikade-Erfolg", 
+            image: 'img/ende_ueberlebt.jpg', 
+            text: `Mit letzter Kraft schiebst du die schwere Kommode vor die Haustür und rammst den Riegel der Terrassentür zu. Dein ganzer Körper bebt, während du in der Dunkelheit lauschst. Draußen peitscht der Regen gegen das Haus, doch dann mischt sich ein anderes Geräusch in den Sturm: das ferne, aber stetig lauter werdende Jaulen von Sirenen. Blaulicht beginnt, in rhythmischen Wellen gegen die Wohnzimmerwände zu flackern. Als die erste Streife deine Einfahrt erreicht, bricht die Anspannung in dir zusammen. Du hast überlebt.`, 
+            choices: [] 
+        },
+        23: {
+            title: "Der Kleiderschrank",
+            image: 'img/schrank_spalt.jpg',
+            text: `Du kauerst zwischen den Wintermänteln, die Luft ist stickig. Dein Herz schlägt so laut, dass du fürchtest, es würde dich verraten. Die Zimmertür wird langsam aufgedrückt. Schwere, nasse Stiefel treten leise auf den Teppich. Die schwarze Gestalt steht nun mitten im Raum. Sie atmet tief und hörbar durch die Maske, als würde sie deine Angst riechen können. Ganz gemächlich geht sie zum Bett und schaut darunter. Dann richtet sie sich auf, der Kopf wendet sich ruckartig zu deinem Schrank. Die Gestalt macht zwei Schritte, streckt die Hand aus... und reißt mit einem Ruck die ANDERE, völlig leere Schranktür neben dir auf. Ein frustriertes Zischen ist zu hören, dann verlassen die Schritte den Raum.`,
+            choices: [
+                { text: "In der stickigen Dunkelheit des Schranks bis zum ersten Morgengrauen absolut stillhalten.", next: 25 },
+                { text: "Vorsichtig die Schranktür öffnen und der maskierten Gestalt lautlos auf Socken hinterherschleichen.", next: 26 }
+            ]
+        },
+        24: { 
+            title: "Bett-Ende", 
+            image: 'img/ende_tot.jpg', 
+            text: `Du wirfst dich flach auf den Bauch und robbst unter das tiefe Bett. Staub kitzelt in deiner Nase, du beißt dir auf die Lippe. Die Zimmertür schwingt auf. Du siehst nur die schweren, schwarzen Stiefel, die unheilvoll langsam durch den Raum gleiten. Sie bleiben exakt vor der Kante des Bettes stehen. Zehenspitzen, die direkt auf dich gerichtet sind. Dann beugt sich die Gestalt plötzlich herab. Ein Gesicht mit einer glatten, weißen Maske schlägt hart auf den Boden auf und starrt dich unter dem Bett direkt an. Eine eisige Hand schießt hervor und packt deinen Knöchel mit unerbittlicher Gewalt.`, 
+            choices: [] 
+        },
+        25: { 
+            title: "Morgen-Erfolg", 
+            image: 'img/ende_ueberlebt.jpg', 
+            text: `Du wagst es nicht, dich auch nur einen Millimeter zu bewegen. Jedes Mal, wenn das alte Holz im Haus knarrt, hältst du den Atem an. Die Stunden kriechen unendlich langsam dahin. Doch nach einer Ewigkeit der Todesangst bemerkst du eine Veränderung. Das Licht durch den Schrankspalt wird grau. Der Morgen graut. Der Sturm hat sich gelegt, das Prasseln hat aufgehört. Vorsichtig kriechst du aus deinem Versteck. Das Haus ist totenstill, die Haustür steht weit offen. Du greifst mit zitternden Händen zum Telefon. Du hast diese endlose Nacht überlebt.`, 
+            choices: [] 
+        },
+        26: { 
+            title: "Treppen-Ende", 
+            image: 'img/ende_tot.jpg', 
+            text: `Dein Verstand sagt dir, du sollst stillhalten, aber du willst wissen, wer dieser Wahnsinnige ist. Du schleichst auf Socken in den Flur, kriechst bis zur Treppe und späherst ins Wohnzimmer hinab. Doch dort ist absolut niemand. Plötzlich gefriert das Blut in deinen Adern. Du spürst einen physischen, eiskalten Hauch von Atem direkt im Nacken. Jemand steht genau hinter dir. Eine künstlich verzerrte Stimme flüstert dir direkt ins Ohr: „Hab dich.“ Zwei starke Hände packen dich an den Schultern und stoßen dich ohne Zögern mit voller Wucht kopfüber die steile Treppe hinab.`, 
+            choices: [] 
+        },
+        28: {
+            title: "Die Garage",
+            image: 'img/garage_innen.jpg',
+            text: `Es riecht intensiv nach altem Motoröl. Du huschst in die dunkle Garage. Draußen hörst du die Stiefel über den Kies der Auffahrt knirschen. Kein Zögern. Die Schritte kommen direkt auf die Garage zu. Der Schatten der Person schiebt sich bereits unter dem Garagentor hindurch. Dir bleibt kaum Zeit, ein Versteck zu finden.`,
+            choices: [
+                { text: "In den staubigen Kofferraum des alten Wagens klettern und die Klappe lautlos von innen zuziehen.", next: 29 },
+                { text: "Im Schutz der Dunkelheit hektisch die Werkbank nach einem schweren Gegenstand abtasten.", next: 30 }
+            ]
+        },
+        29: { 
+            title: "Kofferraum-Ende", 
+            image: 'img/ende_tot.jpg', 
+            text: `Du ziehst die Heckklappe leise zu, es ist stickig und eng. Wenige Minuten später hörst du, wie sich das Garagentor quietschend öffnet. Schritte nähern sich dem Auto. Jemand bleibt direkt am Kofferraum stehen. Ein dumpfes Klopfen hallt durch das Metall – drei langsame, rhythmische Schläge. Dann hörst du das metallische Geräusch eines schweren Vorschlaghammers, der über den Betonboden gezogen wird. Du bist in einer Falle, aus der es kein Entkommen mehr gibt.`, 
+            choices: [] 
+        },
+        30: { 
+            title: "Garagen-Erfolg", 
+            image: 'img/garage_schluessel.jpg', 
+            text: `Deine Hände tasten hektisch über die kalte Werkbank, bis deine Finger einen massiven Schraubenschlüssel aus Gusseisen umschließen. Du stellst dich in den tiefsten Schatten. Die Tür wird aufgestoßen, die maskierte Gestalt tritt ein. Ohne zu zögern, holst du mit aller Kraft aus und triffst den Arm der Gestalt. Sie stöhnt schmerzerfüllt auf und taumelt zurück ins Freie. Du knallst die Tür zu und rammst den schweren Riegel vor. Mit zitternden Händen greifst du zu deinem Handy. Die Gefahr ist gebannt. Überlebt!`, 
+            choices: [] 
+        },
+        33: {
+            title: "Der Pool",
+            image: 'img/pool_grund.jpg',
+            text: `Du schlitterst den gefliesten Abhang des leeren Beckens hinab und hockst dich in die dunkle Kuhle. Oben am Beckenrand taucht die Silhouette auf. Die weiße, ausdruckslose Plastikmaske blickt völlig lautlos zu dir hinab in die Grube. Die Person bewegt sich nicht. Sie starrt einfach nur auf dich herunter, während der Regen auf ihren Mantel peitscht. Du bist wie ein gefangenes Insekt am Grund eines Glases.`,
+            choices: [
+                { text: "Sich flach auf den rutschigen Boden des Beckens legen und hoffen, dass die Gestalt das Interesse verliert.", next: 34 },
+                { text: "Eine lose, scharfkantige Fliese vom Boden reißen und sie mit aller Kraft nach oben schleudern.", next: 35 }
+            ]
+        },
+        34: { 
+            title: "Pool-Ende", 
+            image: 'img/ende_tot.jpg', 
+            text: `Du liegst völlig reglos auf den kalten Fliesen und hoffst auf ein Wunder. Es bleibt totenstill. Dann spürst du plötzlich, wie etwas Eiskaltes und Schweres direkt auf deinen Brustkorb tropft. Du reißt die Augen auf. Die Gestalt ist völlig lautlos zu dir in das Becken geglitten. Sie hockt nun direkt über dir, die weiße Maske nur Zentimeter von deinem Gesicht entfernt. In der Dunkelheit siehst du das matte Glänzen des Messers, das langsam auf deine Kehle herabgesenkt wird.`, 
+            choices: [] 
+        },
+        35: {
+            title: "Verzweifelter Wurf",
+            image: 'img/pool_fliese.jpg',
+            text: `Mit einem verzweifelten Kraftakt reißt du die lockere Fliese vom Boden und schleuderst sie mit aller Macht nach oben. Die scharfkantige Kachel trifft die Maske der Gestalt mit einem harten Knall! Die dunkle Figur taumelt benommen zurück und hält sich das Gesicht. Das ist deine einzige Sekunde! Du nutzt den Moment, krallst dich an die Leiter und ziehst dich mit brennenden Muskeln aus dem Becken. Du rennst um dein Leben.`,
+            choices: [
+                { text: "Den Moment nutzen, aus dem Pool klettern und in Richtung der rettenden Nachbarhäuser rennen.", next: 18 },
+                { text: "In die totale Finsternis des angrenzenden Waldes flüchten, um die Verfolgung endgültig abzuschütteln.", next: 21 }
+            ]
+        }
+    };
+
+    let deathCount = 0;
+    let previousNodeId = 1;
+    let discoveredPaths = new Set();
+    let choiceHistory = []; 
+    const TOTAL_PATHS = 17;
+
+    const storyTextEl = document.getElementById('story-text');
+    const mediaContainerEl = document.getElementById('media-container');
+    const storyImageEl = document.getElementById('story-image');
+    const storyVideoEl = document.getElementById('story-video');
+    const choicesContainerEl = document.getElementById('choices-container');
+    const collectionStatusEl = document.getElementById('collection-status');
+
+    function toggleFullscreen() {
+        const docEl = document.documentElement;
+        if (docEl.requestFullscreen) docEl.requestFullscreen();
+        else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+    }
+
+    function renderNode(nodeId, fromNodeId = null, choiceText = null) {
+        if (fromNodeId !== null) previousNodeId = fromNodeId;
+        if (choiceText !== null) choiceHistory.push(choiceText);
+        
+        const node = storyNodes[nodeId];
+        if (!node) return;
+
+        storyTextEl.textContent = node.text;
+        
+        storyVideoEl.pause();
+        storyVideoEl.src = "";
+        storyVideoEl.style.display = 'none';
+        storyImageEl.style.display = 'none';
+        mediaContainerEl.style.display = 'none';
+
+        if (node.video) {
+            storyVideoEl.src = node.video;
+            storyVideoEl.style.display = 'block';
+            mediaContainerEl.style.display = 'flex';
+        } else if (node.image) {
+            storyImageEl.style.backgroundImage = `url(${node.image})`;
+            storyImageEl.style.display = 'block';
+            mediaContainerEl.style.display = 'flex';
+        }
+
+        choicesContainerEl.innerHTML = '';
+        if (node.choices && node.choices.length > 0) {
+            node.choices.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.textContent = "▶ " + choice.text;
+                btn.onclick = () => renderNode(choice.next, nodeId, choice.text);
+                choicesContainerEl.appendChild(btn);
+            });
+        } else {
+            discoveredPaths.add(nodeId);
+            collectionStatusEl.textContent = `Wege: ${discoveredPaths.size} / ${TOTAL_PATHS}`;
+            
+            const isWin = [18, 20, 22, 25, 30].includes(nodeId);
+            if (!isWin) deathCount++;
+
+            const summaryDiv = document.createElement('div');
+            summaryDiv.className = 'summary-box';
+            summaryDiv.innerHTML = `
+                <div class="summary-title">Spielbericht / Übersicht</div>
+                <div class="summary-item"><strong>Status:</strong> ${isWin ? '<span class="success-text">ÜBERLEBT</span>' : 'GESTORBEN'}</div>
+                <div class="summary-item"><strong>Endstation:</strong> ${node.title || "Unbekannt"}</div>
+                <div class="summary-item"><strong>Fehlversuche (Team):</strong> ${deathCount}</div>
+                <div class="summary-item"><strong>Entdeckte Wege:</strong> ${discoveredPaths.size} / ${TOTAL_PATHS}</div>
+                <div class="summary-item"><strong>Euer Pfad:</strong></div>
+                <div class="summary-path">${choiceHistory.length > 0 ? choiceHistory.join(' ➔ ') : 'Start'}</div>
+            `;
+            
+            const endText = document.createElement('div');
+            endText.className = isWin ? 'end-text success-text' : 'end-text';
+            endText.textContent = isWin ? 'DAS TEAM HAT ÜBERLEBT!' : 'DAS TEAM IST GESTORBEN.';
+            
+            choicesContainerEl.appendChild(endText);
+            choicesContainerEl.appendChild(summaryDiv);
+
+            if (!isWin) {
+                const backBtn = document.createElement('button');
+                backBtn.className = 'choice-btn back-btn';
+                backBtn.textContent = "↩ Zurück zur letzten Entscheidung";
+                backBtn.onclick = () => {
+                    choiceHistory.pop(); 
+                    renderNode(previousNodeId);
+                };
+                choicesContainerEl.appendChild(backBtn);
+            }
+
+            const restartBtn = document.createElement('button');
+            restartBtn.className = 'choice-btn restart-btn';
+            restartBtn.textContent = "↻ Neues Spiel (Reset)";
+            restartBtn.onclick = () => { 
+                deathCount = 0; 
+                choiceHistory = [];
+                renderNode(1); 
+            };
+            choicesContainerEl.appendChild(restartBtn);
+        }
+        window.scrollTo(0, 0);
+    }
+
+    renderNode(1);
+</script>
+</body>
+</html>
